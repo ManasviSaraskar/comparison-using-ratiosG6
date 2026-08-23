@@ -3,38 +3,42 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 export default function TimePortal({ onComplete, playAudio }) {
   const ROUNDS = [
-    { start: 8 * 60, target: 8 * 60 + 47, max: 9 * 60, text: "The portal opened at 8:00 AM. The signal was found at 8:47 AM. The time difference between the start and the end is 47 minutes. You found the Elapsed Time!" },
-    { start: 10 * 60 + 15, target: 11 * 60 + 32, max: 12 * 60, text: "The portal opened at 10:15 AM and locked on at 11:32 AM. From 10:15 to 11:32 is 1 hour and 17 minutes. That is the Elapsed Time!" },
-    { start: 19 * 60 + 30, target: 21 * 60 + 14, max: 22 * 60, text: "Starting at 7:30 PM, you locked the signal at 9:14 PM. The time difference is 1 hour and 44 minutes. Great job finding the Elapsed Time!" }
+    { 
+      chaoticRatio: "12 : 18", 
+      target: "2 : 3", 
+      options: ["1 : 2", "2 : 3", "3 : 4", "3 : 5"],
+      text: "The chaotic ratio 12 : 18 has been simplified! Dividing both parts by 6 gives the simplest form 2 : 3. You stabilized the portal!" 
+    },
+    { 
+      chaoticRatio: "15 : 25", 
+      target: "3 : 5", 
+      options: ["2 : 3", "3 : 4", "3 : 5", "4 : 5"],
+      text: "The chaotic ratio 15 : 25 has been simplified! Dividing both parts by 5 gives the simplest form 3 : 5. Awesome work!" 
+    },
+    { 
+      chaoticRatio: "8 : 12", 
+      target: "2 : 3", 
+      options: ["1 : 2", "2 : 3", "3 : 4", "5 : 6"],
+      text: "The chaotic ratio 8 : 12 has been simplified! Dividing both parts by 4 gives the simplest form 2 : 3. The portal is completely stable!" 
+    }
   ];
   
   const [roundIndex, setRoundIndex] = useState(0);
   const currentRound = ROUNDS[roundIndex];
   
-  const startMins = currentRound.start;
-  const targetMins = currentRound.target;
-  const maxMins = currentRound.max;
-  
-  const [currentMins, setCurrentMins] = useState(startMins + 15);
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [isRescued, setIsRescued] = useState(false);
   const [showLesson, setShowLesson] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
 
   useEffect(() => {
-    setCurrentMins(currentRound.start + 15); // Slightly off to start
+    setSelectedIndex(0); // Reset selection
     setIsRescued(false);
     setShowLesson(false);
+    setHasInteracted(false);
   }, [roundIndex]);
   
   const sliderRef = useRef(null);
-
-  const formatTime = (total) => {
-    let hrs = Math.floor(total / 60);
-    const mins = Math.floor(total % 60);
-    let ampm = "AM";
-    if (hrs >= 12) { ampm = "PM"; if (hrs > 12) hrs -= 12; }
-    if (hrs === 0) hrs = 12;
-    return `${hrs}:${mins.toString().padStart(2, '0')} ${ampm}`;
-  };
 
   const handlePointerMove = (e) => {
     if (!sliderRef.current || isRescued) return;
@@ -44,26 +48,24 @@ export default function TimePortal({ onComplete, playAudio }) {
     const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
     const pct = x / rect.width;
     
-    const newMins = Math.round(startMins + pct * (maxMins - startMins));
-    if (newMins !== currentMins) {
-      setCurrentMins(newMins);
-      // playAudio && playAudio("tick");
+    // Map slider percentage to options array index (0 to options.length - 1)
+    const newIdx = Math.round(pct * (currentRound.options.length - 1));
+    if (newIdx !== selectedIndex) {
+      setSelectedIndex(newIdx);
+      if (!hasInteracted) setHasInteracted(true);
     }
   };
 
-  const diff = Math.abs(currentMins - targetMins);
-  const isPerfect = diff === 0;
+  const currentSelection = currentRound.options[selectedIndex];
+  const isPerfect = currentSelection === currentRound.target;
   
   // Calculate portal stability styling
-  let portalColor = "#ef476f"; // Red (Far)
+  let portalColor = "#ef476f"; // Red (Far/Incorrect)
   let portalShake = 15;
   
   if (isPerfect) {
-    portalColor = "#06d6a0"; // Green (Perfect)
+    portalColor = "#06d6a0"; // Green (Perfect/Correct)
     portalShake = 0;
-  } else if (diff <= 10) {
-    portalColor = "#ffb703"; // Orange (Close)
-    portalShake = 5;
   }
 
   // Hold exactly on target to rescue
@@ -94,11 +96,11 @@ export default function TimePortal({ onComplete, playAudio }) {
 
       <div className="z-10 text-center mb-8">
         <h2 className="text-[#a2d2ff] font-extrabold text-3xl mb-2 tracking-widest uppercase shadow-black drop-shadow-md">
-          Time Portal
+          Ratio Sync Portal
         </h2>
         <div className="bg-black/40 border border-white/10 px-6 py-3 rounded-full backdrop-blur-md">
-          <span className="text-white/80">Lock signal to exactly </span>
-          <strong className="text-[#a2d2ff] text-xl ml-1">{formatTime(targetMins)}</strong>
+          <span className="text-white/80 font-bold">Chaotic Ratio: </span>
+          <strong className="text-[#a2d2ff] text-2xl ml-1 font-mono">{currentRound.chaoticRatio}</strong>
         </div>
       </div>
 
@@ -135,7 +137,7 @@ export default function TimePortal({ onComplete, playAudio }) {
           }}
         />
 
-        {/* Trapped Character */}
+        {/* Trapped Astronaut */}
         <AnimatePresence>
           {!isRescued ? (
             <motion.div 
@@ -172,38 +174,45 @@ export default function TimePortal({ onComplete, playAudio }) {
         />
       </div>
 
-      {/* Timeline Controller */}
+      {/* Sync Controller */}
       <div className="w-full max-w-lg z-10 flex flex-col gap-4 bg-black/30 p-6 rounded-2xl border border-white/5 backdrop-blur-md">
         
         <div className="flex justify-between items-end">
-          <div className="text-white/50 font-bold text-sm uppercase">Timeline Sync</div>
-          <div className="text-4xl font-mono tracking-tight text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]">
-            {formatTime(currentMins)}
+          <div className="text-white/50 font-bold text-sm uppercase">Simplest Form Sync</div>
+          <div className="text-3xl font-mono tracking-tight text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]">
+            {currentSelection}
           </div>
         </div>
 
-        <div className="h-16 relative flex items-center touch-none cursor-pointer group"
+        <div className="h-16 relative flex items-center touch-none cursor-pointer group mt-4"
              ref={sliderRef}
              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handlePointerMove(e); }}
              onPointerMove={handlePointerMove}
              onPointerUp={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
              onPointerCancel={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
         >
+          {/* Pulsing Hint */}
+          {!hasInteracted && (
+            <motion.div 
+              className="absolute -top-10 left-1/2 -translate-x-1/2 text-[#06d6a0] font-bold text-sm whitespace-nowrap bg-black/50 px-3 py-1 rounded-full border border-[#06d6a0]/50 pointer-events-none z-10"
+              animate={{ y: [0, -5, 0], opacity: [0.7, 1, 0.7] }}
+              transition={{ duration: 1.5, repeat: Infinity }}
+            >
+              👉 Slide to sync!
+            </motion.div>
+          )}
+
           {/* Track */}
           <div className="w-full h-4 bg-white/10 rounded-full relative shadow-inner overflow-hidden">
             <div className="absolute inset-y-0 left-0 bg-gradient-to-r from-blue-900 to-purple-600 opacity-50" 
-                 style={{ width: `${((currentMins - startMins) / (maxMins - startMins)) * 100}%` }} />
-            
-            {/* Target Marker Hint (subtle) */}
-            <div className="absolute top-0 bottom-0 w-1 bg-white/30" 
-                 style={{ left: `${((targetMins - startMins) / (maxMins - startMins)) * 100}%` }} />
+                 style={{ width: `${(selectedIndex / (currentRound.options.length - 1)) * 100}%` }} />
           </div>
 
           {/* Thumb */}
           <motion.div 
-            className="absolute w-10 h-10 rounded-full border-4 shadow-[0_0_20px_rgba(255,255,255,0.4)] flex items-center justify-center bg-black group-active:scale-110 transition-transform"
+            className={`absolute w-10 h-10 rounded-full border-4 shadow-[0_0_20px_rgba(255,255,255,0.4)] flex items-center justify-center bg-black group-active:scale-110 transition-transform ${!hasInteracted ? 'animate-pulse' : ''}`}
             style={{ 
-              left: `calc(${((currentMins - startMins) / (maxMins - startMins)) * 100}% - 20px)`,
+              left: `calc(${(selectedIndex / (currentRound.options.length - 1)) * 100}% - 20px)`,
               borderColor: portalColor 
             }}
           >

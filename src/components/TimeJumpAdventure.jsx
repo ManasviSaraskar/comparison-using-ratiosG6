@@ -1,61 +1,52 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, useAnimation, AnimatePresence } from 'framer-motion';
-import { Train } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 
 export default function TimeMachine({ onComplete, playAudio }) {
   const ROUNDS = [
-    { start: 9 * 60 + 25, target: 11 * 60 + 10, label: "1 hr 45 min", text: "You traveled 1 hour and 45 minutes into the future to arrive at 11:10 AM! That travel time is the Elapsed Time." },
-    { start: 13 * 60 + 15, target: 15 * 60 + 30, label: "2 hr 15 min", text: "You started at 1:15 PM and traveled 2 hours and 15 minutes forward to reach 3:30 PM. That's the Elapsed Time!" },
-    { start: 16 * 60 + 50, target: 18 * 60 + 20, label: "1 hr 30 min", text: "From 4:50 PM to 6:20 PM, you moved exactly 1 hour and 30 minutes. Great job finding the Elapsed Time!" }
+    { startRatio: { red: 2, blue: 3 }, targetMultiplier: 3, label: "6 : 9", text: "You scaled the ratio 2 : 3 by multiplying both parts by 3 to get 6 : 9! These are equivalent ratios." },
+    { startRatio: { red: 1, blue: 4 }, targetMultiplier: 3, label: "3 : 12", text: "Scaling the ratio 1 : 4 by a factor of 3 gives 3 : 12. Both parts are multiplied by 3!" },
+    { startRatio: { red: 3, blue: 5 }, targetMultiplier: 2, label: "6 : 10", text: "Multiplying both parts of the ratio 3 : 5 by 2 results in 6 : 10. They are equivalent ratios!" }
   ];
   
   const [roundIndex, setRoundIndex] = useState(0);
   const currentRound = ROUNDS[roundIndex];
   
-  const startMins = currentRound.start;
-  const targetMins = currentRound.target;
+  const startRatio = currentRound.startRatio;
+  const targetMultiplier = currentRound.targetMultiplier;
   
-  const [totalMinutes, setTotalMinutes] = useState(startMins);
+  const [multiplier, setMultiplier] = useState(1.0);
   const [isDragging, setIsDragging] = useState(false);
   const [showLesson, setShowLesson] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
   
   const clockRef = useRef(null);
   const prevAngleRef = useRef(0);
-  const totalMinsRef = useRef(startMins);
+  const multiplierRef = useRef(1.0);
 
   // Update refs and state when round changes
   useEffect(() => {
-    setTotalMinutes(currentRound.start);
-    totalMinsRef.current = currentRound.start;
+    setMultiplier(1.0);
+    multiplierRef.current = 1.0;
     setShowLesson(false);
+    setHasInteracted(false);
   }, [roundIndex]);
   
-  const currentHours = Math.floor(totalMinutes / 60);
-  const currentMins = totalMinutes % 60;
+  const roundedMultiplier = Math.round(multiplier);
+  const redCount = startRatio.red * roundedMultiplier;
+  const blueCount = startRatio.blue * roundedMultiplier;
   
-  // Calculate angles (0 degrees is 12 o'clock, but in SVG math 0 is 3 o'clock. 
-  // Let's use CSS rotation where 0deg is top).
-  const minuteAngle = currentMins * 6; // 360 / 60
-  const hourAngle = ((currentHours % 12) * 30) + (currentMins * 0.5); // 360 / 12 = 30
+  // Angle: 1x is 0deg, 2x is 90deg, 3x is 180deg, 4x is 270deg (90 degrees per multiplier step)
+  const dialAngle = (multiplier - 1) * 90;
   
-  const formatTime = (total) => {
-    let hrs = Math.floor(total / 60);
-    const mins = total % 60;
-    let ampm = "AM";
-    if (hrs >= 12) { ampm = "PM"; if (hrs > 12) hrs -= 12; }
-    if (hrs === 0) hrs = 12;
-    return `${hrs}:${mins.toString().padStart(2, '0')} ${ampm}`;
-  };
-
   const getAngle = (clientX, clientY) => {
     if (!clockRef.current) return 0;
     const rect = clockRef.current.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
     
-    // Math.atan2 gives angle from 3 o'clock. We want 12 o'clock to be 0.
     let angle = Math.atan2(clientY - centerY, clientX - centerX) * (180 / Math.PI);
-    angle += 90; // Shift so 0 is top
+    angle += 90; // Shift so 0 is top (12 o'clock)
     if (angle < 0) angle += 360;
     return angle;
   };
@@ -76,39 +67,37 @@ export default function TimeMachine({ onComplete, playAudio }) {
     if (deltaAngle > 180) deltaAngle -= 360;
     if (deltaAngle < -180) deltaAngle += 360;
     
-    // Convert angle delta to minutes (6 degrees = 1 min)
-    const deltaMins = deltaAngle / 6;
+    // Convert angle delta to multiplier units (90 degrees = 1x multiplier)
+    const deltaMultiplier = deltaAngle / 90;
     
-    let nextMins = totalMinsRef.current + deltaMins;
+    let nextMultiplier = multiplierRef.current + deltaMultiplier;
     
-    // Constrain to not go backwards before start or past target by too much
-    if (nextMins < startMins) nextMins = startMins;
-    if (nextMins > targetMins + 60) nextMins = targetMins + 60;
+    // Constrain to not go backwards below 1x or past 4x by too much
+    if (nextMultiplier < 1.0) nextMultiplier = 1.0;
+    if (nextMultiplier > 4.2) nextMultiplier = 4.2;
     
-    totalMinsRef.current = nextMins;
-    setTotalMinutes(Math.round(nextMins));
+    multiplierRef.current = nextMultiplier;
+    setMultiplier(nextMultiplier);
+    
+    if (!hasInteracted) setHasInteracted(true);
     
     prevAngleRef.current = newAngle;
-    
-    // Optional: play subtle tick sound every few minutes
-    if (Math.round(nextMins) % 5 === 0 && Math.round(nextMins) !== totalMinutes) {
-      // playAudio && playAudio("tick");
-    }
   };
 
   const handlePointerUp = (e) => {
     setIsDragging(false);
     e.currentTarget.releasePointerCapture(e.pointerId);
     
-    // Snap to target if very close
-    if (Math.abs(totalMinsRef.current - targetMins) < 5) {
-      setTotalMinutes(targetMins);
-      totalMinsRef.current = targetMins;
+    // Snap to nearest integer multiplier
+    const snapped = Math.round(multiplierRef.current);
+    if (Math.abs(multiplierRef.current - snapped) < 0.3) {
+      setMultiplier(snapped);
+      multiplierRef.current = snapped;
     }
   };
 
-  const progress = Math.max(0, Math.min(1, (totalMinutes - startMins) / (targetMins - startMins)));
-  const isDone = totalMinutes >= targetMins;
+  const progress = Math.max(0, Math.min(1, (multiplier - 1) / (targetMultiplier - 1)));
+  const isDone = roundedMultiplier === targetMultiplier;
 
   useEffect(() => {
     if (isDone && !isDragging && !showLesson) {
@@ -117,9 +106,6 @@ export default function TimeMachine({ onComplete, playAudio }) {
     }
   }, [isDone, isDragging, showLesson]);
 
-  // Waypoints for timeline
-  const elapsed = totalMinutes - startMins;
-  
   return (
     <div className="w-full flex flex-col items-center p-8 rounded-2xl relative overflow-hidden" 
          style={{ background: 'linear-gradient(135deg, #0d1117 0%, #161b22 100%)', minHeight: '550px' }}>
@@ -136,77 +122,71 @@ export default function TimeMachine({ onComplete, playAudio }) {
         ))}
       </div>
 
-      <h2 className="text-[#58a6ff] font-extrabold text-4xl mb-2 z-10 drop-shadow-[0_0_10px_rgba(88,166,255,0.5)]">
-        TIME MACHINE
+      <h2 className="text-[#58a6ff] font-extrabold text-3xl mb-1 z-10 drop-shadow-[0_0_10px_rgba(88,166,255,0.5)]">
+        RATIO SCALING MACHINE
       </h2>
-      <p className="text-white/60 mb-6 z-10 text-xl font-medium tracking-wide">
-        Grab the minute hand. Advance time to reach {formatTime(targetMins)}.
+      <p className="text-white/60 mb-6 z-10 text-lg font-medium tracking-wide text-center">
+        Scale the ratio by {targetMultiplier}x to reach {currentRound.label}.
       </p>
 
-      {/* Futuristic Timeline */}
-      <div className="w-full max-w-2xl mb-12 relative z-10 mt-4">
-        {/* Track */}
-        <div className="w-full h-3 bg-white/10 rounded-full relative overflow-hidden shadow-inner">
-          <motion.div 
-            className="h-full bg-gradient-to-r from-[#58a6ff] to-[#3fb950]"
-            style={{ width: `${progress * 100}%` }}
-          />
-        </div>
+      {/* Interactive Dial & Visuals */}
+      <div className="flex flex-col md:flex-row gap-12 items-center z-10 w-full justify-center flex-wrap mt-2">
         
-        {/* The Train / Ship */}
-        <motion.div 
-          className="absolute top-1/2 -translate-y-1/2 flex items-center justify-center bg-[#238636] text-white p-2 rounded-full shadow-[0_0_15px_#238636]"
-          style={{ left: `calc(${progress * 100}% - 20px)` }}
-          animate={{ scale: isDragging ? 1.1 : 1 }}
-        >
-          <Train size={24} />
-        </motion.div>
-
-        {/* Dynamic Labels */}
-        <div className="absolute top-8 w-full flex justify-between px-2 text-sm font-bold text-white/40">
-          <span>{formatTime(startMins)}</span>
-          <span className={isDone ? "text-[#3fb950] drop-shadow-[0_0_8px_#3fb950]" : ""}>
-            {formatTime(targetMins)}
-          </span>
-        </div>
-      </div>
-
-      {/* Clock Area */}
-      <div className="flex gap-16 items-center z-10 w-full justify-center">
-        
-        {/* Analog Clock (Interactive) */}
+        {/* Dial (Interactive) */}
         <div 
           ref={clockRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="relative w-64 h-64 rounded-full border-4 border-white/20 bg-black/40 shadow-[0_0_30px_rgba(0,0,0,0.5)] touch-none cursor-grab active:cursor-grabbing flex items-center justify-center backdrop-blur-md"
+          className={`relative w-56 h-56 rounded-full border-4 border-white/20 bg-black/40 shadow-[0_0_30px_rgba(0,0,0,0.5)] touch-none cursor-grab active:cursor-grabbing flex items-center justify-center backdrop-blur-md ${!hasInteracted ? 'animate-pulse' : ''}`}
         >
-          {/* Tick marks */}
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="absolute w-1 h-3 bg-white/30" 
-                 style={{ transform: `rotate(${i * 30}deg) translateY(-110px)` }} />
+          {/* Pulsing Hint */}
+          {!hasInteracted && (
+            <motion.div 
+              className="absolute top-1/2 right-[105%] -translate-y-1/2 text-[#58a6ff] font-bold text-sm whitespace-nowrap bg-black/70 px-4 py-2 rounded-full border border-[#58a6ff]/50 pointer-events-none z-30 shadow-lg"
+              animate={{ x: [0, -5, 0], opacity: [0.7, 1, 0.7] }}
+              transition={{ duration: 1.5, repeat: Infinity }}
+            >
+              Rotate dial! 👉
+            </motion.div>
+          )}
+
+          {/* Tick marks for 1x, 2x, 3x, 4x */}
+          {[1, 2, 3, 4].map((m, i) => (
+            <div key={i} className="absolute flex flex-col items-center" 
+                 style={{ transform: `rotate(${i * 90}deg) translateY(-90px)` }}>
+              <div className="w-1 h-2 bg-white/50" />
+              <span className="text-[10px] font-black text-white/60 mt-1" style={{ transform: `rotate(${-i * 90}deg)` }}>{m}x</span>
+            </div>
           ))}
 
-          {/* Hour Hand */}
-          <motion.div className="absolute w-2 h-16 bg-white/80 rounded-full origin-bottom"
-                      style={{ bottom: '50%', rotate: hourAngle }} />
-          
-          {/* Minute Hand */}
-          <motion.div className="absolute w-1.5 h-24 bg-[#58a6ff] rounded-full origin-bottom shadow-[0_0_10px_#58a6ff]"
-                      style={{ bottom: '50%', rotate: minuteAngle }} />
+          {/* Dial Pointer */}
+          <motion.div className="absolute w-2 h-20 bg-[#58a6ff] rounded-full origin-bottom shadow-[0_0_10px_#58a6ff]"
+                      style={{ bottom: '50%', rotate: dialAngle }} />
 
-          {/* Center Dot */}
-          <div className="absolute w-4 h-4 bg-white rounded-full z-10 shadow-[0_0_10px_white]" />
+          {/* Center Display - shows the actual quantities of circles */}
+          <div className="absolute w-32 h-32 bg-black/60 rounded-full z-10 shadow-inner flex flex-col items-center justify-center p-2 border border-white/10">
+            <div className="grid grid-cols-5 gap-1 items-center justify-center overflow-hidden max-h-[75px]">
+              {Array.from({ length: redCount }).map((_, i) => (
+                <div key={`red-${i}`} className="w-3 h-3 rounded-full bg-[#ef476f] border border-white/20 shadow-sm" />
+              ))}
+              {Array.from({ length: blueCount }).map((_, i) => (
+                <div key={`blue-${i}`} className="w-3 h-3 rounded-full bg-[#58a6ff] border border-white/20 shadow-sm" />
+              ))}
+            </div>
+            <div className="text-white font-mono text-lg mt-1 font-bold">
+              {redCount} : {blueCount}
+            </div>
+          </div>
         </div>
 
         {/* Digital Readout & Total */}
         <div className="flex flex-col gap-6 items-center">
-          <div className="bg-black/50 border border-white/10 p-6 rounded-2xl shadow-inner backdrop-blur-sm min-w-[200px] text-center">
-            <div className="text-white/40 text-sm font-bold uppercase tracking-widest mb-2">Arrival Time</div>
-            <div className="text-5xl font-mono text-white tracking-tight">
-              {formatTime(totalMinutes)}
+          <div className="bg-black/50 border border-white/10 px-8 py-4 rounded-2xl shadow-inner backdrop-blur-sm min-w-[180px] text-center">
+            <div className="text-white/40 text-xs font-bold uppercase tracking-widest mb-1">Multiplier</div>
+            <div className="text-4xl font-mono text-white tracking-tight">
+              {multiplier.toFixed(1)}x
             </div>
           </div>
           
@@ -215,15 +195,43 @@ export default function TimeMachine({ onComplete, playAudio }) {
               <motion.div 
                 initial={{ opacity: 0, scale: 0.8, y: 20 }} 
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                className="bg-[#238636]/20 border border-[#238636]/50 p-6 rounded-2xl backdrop-blur-sm min-w-[200px] text-center shadow-[0_0_20px_rgba(35,134,54,0.3)]"
+                className="bg-[#238636]/20 border border-[#238636]/50 px-8 py-4 rounded-2xl backdrop-blur-sm min-w-[180px] text-center shadow-[0_0_20px_rgba(35,134,54,0.3)]"
               >
-                <div className="text-[#3fb950] text-sm font-bold uppercase tracking-widest mb-2">Total Elapsed Time</div>
-                <div className="text-4xl font-black text-white">
+                <div className="text-[#3fb950] text-xs font-bold uppercase tracking-widest mb-1">Equivalent Ratio</div>
+                <div className="text-3xl font-black text-white">
                   {currentRound.label}
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Futuristic Timeline (Moved to bottom to reduce clutter up top) */}
+      <div className="w-full max-w-lg mt-12 relative z-10">
+        {/* Track */}
+        <div className="w-full h-2 bg-white/10 rounded-full relative overflow-hidden shadow-inner">
+          <motion.div 
+            className="h-full bg-gradient-to-r from-[#58a6ff] to-[#3fb950]"
+            style={{ width: `${progress * 100}%` }}
+          />
+        </div>
+        
+        {/* The Train / Ship */}
+        <motion.div 
+          className="absolute top-1/2 -translate-y-1/2 flex items-center justify-center bg-[#238636] text-white p-1.5 rounded-full shadow-[0_0_15px_#238636]"
+          style={{ left: `calc(${progress * 100}% - 15px)` }}
+          animate={{ scale: isDragging ? 1.1 : 1 }}
+        >
+          <Sparkles size={16} />
+        </motion.div>
+
+        {/* Dynamic Labels */}
+        <div className="absolute top-6 w-full flex justify-between px-2 text-xs font-bold text-white/40">
+          <span>Start ({startRatio.red} : {startRatio.blue})</span>
+          <span className={isDone ? "text-[#3fb950] drop-shadow-[0_0_8px_#3fb950]" : ""}>
+            Target ({currentRound.label})
+          </span>
         </div>
       </div>
 
@@ -260,3 +268,4 @@ export default function TimeMachine({ onComplete, playAudio }) {
     </div>
   );
 }
+

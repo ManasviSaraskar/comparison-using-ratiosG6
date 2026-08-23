@@ -1,48 +1,56 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence, useAnimation } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function BusyRestaurant({ onComplete, playAudio }) {
   const ROUNDS = [
-    { start: 2 * 60 + 10, cook: 20, item: "🍔", name: "Burger", text: "The Burger started cooking at 2:10 PM. Since it takes exactly 20 minutes to cook (the Elapsed Time), it's perfectly done at 2:30 PM!" },
-    { start: 15 * 60 + 45, cook: 35, item: "🍜", name: "Noodles", text: "The Noodles started at 3:45 PM. It took 35 minutes of cooking time (the Elapsed Time). So it finished exactly at 4:20 PM!" },
-    { start: 17 * 60 + 30, cook: 75, item: "🦆", name: "Roast Duck", text: "The Roast Duck started at 5:30 PM. The Elapsed Time to cook was 1 hr 15 mins (75 mins), finishing perfectly at 6:45 PM!" }
+    { 
+      name: "Strawberry Waffles", 
+      item: "🍓", 
+      fixedItem: "🫐", 
+      fixedCount: 9, 
+      targetCount: 6, 
+      ratioText: "2 : 3",
+      text: "Since the recipe requires Strawberry to Blueberry in a 2 : 3 ratio, and we have 9 Blueberries (3 times 3), we need exactly 6 Strawberries (2 times 3). 6 : 9 is equivalent to 2 : 3!" 
+    },
+    { 
+      name: "Kiwi Orange Juice", 
+      item: "🥝", 
+      fixedItem: "🍊", 
+      fixedCount: 8, 
+      targetCount: 6, 
+      ratioText: "3 : 4",
+      text: "For a Kiwi to Orange ratio of 3 : 4, with 8 Oranges, we multiply both parts by 2. That means we need 6 Kiwis! 6 : 8 is equivalent to 3 : 4." 
+    },
+    { 
+      name: "Chocolate Waffles", 
+      item: "🍫", 
+      fixedItem: "🍒", 
+      fixedCount: 4, 
+      targetCount: 10, 
+      ratioText: "5 : 2",
+      text: "For a Chocolate to Cherry ratio of 5 : 2, with 4 Cherries, we multiply both parts by 2. That gives us 10 Chocolate chips! 10 : 4 is equivalent to 5 : 2." 
+    }
   ];
   
   const [roundIndex, setRoundIndex] = useState(0);
   const currentRound = ROUNDS[roundIndex];
   
-  const startMins = currentRound.start;
-  const cookTime = currentRound.cook;
+  const targetCount = currentRound.targetCount;
   
-  const [elapsed, setElapsed] = useState(0);
+  const [addedCount, setAddedCount] = useState(0);
   const [isDone, setIsDone] = useState(false);
   const [showLesson, setShowLesson] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
 
   useEffect(() => {
-    setElapsed(0);
+    setAddedCount(0);
     setIsDone(false);
     setShowLesson(false);
+    setHasInteracted(false);
   }, [roundIndex]);
   
-  const currentTotal = startMins + elapsed;
-  const currentHours = Math.floor(currentTotal / 60);
-  const currentMins = currentTotal % 60;
-  
-  const minuteAngle = currentMins * 6;
-  const hourAngle = ((currentHours % 12) * 30) + (currentMins * 0.5);
-
-  const formatTime = (total) => {
-    let hrs = Math.floor(total / 60);
-    const mins = Math.floor(total % 60);
-    let ampm = "AM";
-    if (hrs >= 12) { ampm = "PM"; if (hrs > 12) hrs -= 12; }
-    if (hrs === 0) hrs = 12;
-    return `${hrs}:${mins.toString().padStart(2, '0')} ${ampm}`;
-  };
-
-  const cookProgress = Math.min(1, elapsed / cookTime);
-  const overcooked = elapsed > cookTime + 5;
-  const perfect = elapsed === cookTime;
+  const perfect = addedCount === targetCount;
+  const overloaded = addedCount > targetCount;
 
   // Handle Drag
   const sliderRef = useRef(null);
@@ -55,14 +63,12 @@ export default function BusyRestaurant({ onComplete, playAudio }) {
     const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
     const pct = x / rect.width;
     
-    const maxElapsed = cookTime + 30;
-    const newElapsed = Math.round(pct * maxElapsed);
+    // Allow adding up to 12 items
+    const newAdded = Math.round(pct * 12);
     
-    if (newElapsed !== elapsed) {
-      setElapsed(newElapsed);
-      if (newElapsed % 5 === 0) {
-        // playAudio && playAudio("tick");
-      }
+    if (newAdded !== addedCount) {
+      setAddedCount(newAdded);
+      if (!hasInteracted) setHasInteracted(true);
     }
   };
 
@@ -87,52 +93,80 @@ export default function BusyRestaurant({ onComplete, playAudio }) {
            style={{ backgroundImage: 'radial-gradient(#ffb703 1px, transparent 1px)', backgroundSize: '30px 30px' }} />
 
       {/* Top UI */}
-      <div className="w-full flex justify-between items-start z-10 mb-8">
-        <div className="bg-black/40 border border-white/10 p-4 rounded-2xl backdrop-blur-md shadow-lg">
+      <div className="w-full flex justify-between items-start z-10 mb-8 gap-4 flex-wrap">
+        <div className="bg-black/40 border border-white/10 p-4 rounded-2xl backdrop-blur-md shadow-lg min-w-[220px]">
           <div className="text-[#ffb703] font-black text-xl mb-1 uppercase tracking-wide flex items-center gap-2">
-            <span>{currentRound.item}</span> {currentRound.name} Order
+            <span>🧁</span> {currentRound.name}
           </div>
-          <div className="text-white/80 text-sm">Start Cooking: <strong className="text-white">{formatTime(startMins)}</strong></div>
-          <div className="text-white/80 text-sm">Cook Time: <strong className="text-[#06d6a0]">{cookTime} mins</strong></div>
+          <div className="text-white/80 text-sm">Target Ratio: <strong className="text-[#ffb703]">{currentRound.ratioText}</strong></div>
+          <div className="text-white/80 text-sm">Fixed Base: <strong className="text-white">{currentRound.fixedCount} {currentRound.fixedItem}</strong></div>
         </div>
         
-        {/* Analog Wall Clock */}
-        <div className="relative w-24 h-24 rounded-full border-4 border-[#ffb703]/30 bg-black/50 flex items-center justify-center shadow-lg">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="absolute w-1 h-2 bg-white/30" style={{ transform: `rotate(${i * 90}deg) translateY(-40px)` }} />
-          ))}
-          <motion.div className="absolute w-1.5 h-6 bg-white/80 rounded-full origin-bottom" style={{ bottom: '50%', rotate: hourAngle }} />
-          <motion.div className="absolute w-1 h-9 bg-[#ffb703] rounded-full origin-bottom" style={{ bottom: '50%', rotate: minuteAngle }} />
-          <div className="absolute w-2 h-2 bg-white rounded-full" />
+        {/* Ratio Gauge Indicator */}
+        <div className="relative w-24 h-24 rounded-full border-4 border-[#ffb703]/30 bg-black/50 flex flex-col items-center justify-center shadow-lg text-center p-1">
+          <div className="text-[10px] text-white/40 uppercase font-bold tracking-widest">Ratio</div>
+          <div className="text-xl font-black text-[#ffb703] font-mono">
+            {addedCount}:{currentRound.fixedCount}
+          </div>
         </div>
       </div>
 
-      {/* The Cooking Station */}
-      <div className="relative w-64 h-64 flex items-center justify-center z-10 mb-8">
-        {/* Grill Plate */}
-        <div className="absolute bottom-0 w-48 h-12 bg-gray-800 rounded-full border-t-4 border-gray-600 shadow-2xl" style={{ transform: 'perspective(100px) rotateX(20deg)' }} />
+      {/* The Cooking Station / Plate */}
+      <div className="relative w-72 h-72 flex items-center justify-center z-10 mb-8">
+        {/* Glowing Glass Plate/Bowl */}
+        <div className="absolute bottom-4 w-72 h-28 bg-white/5 rounded-[50%] border border-white/20 shadow-[0_10px_40px_rgba(0,0,0,0.5),_inset_0_10px_20px_rgba(255,183,3,0.1)] backdrop-blur-md" style={{ transform: 'perspective(150px) rotateX(15deg)' }} />
         
-        {/* Steam Particles */}
-        {elapsed > 0 && Array.from({ length: Math.floor(cookProgress * 15) }).map((_, i) => (
-          <motion.div key={i} className="absolute w-4 h-4 bg-white/20 rounded-full blur-md"
-            initial={{ opacity: 0, y: 0, scale: 0.5, x: (Math.random() - 0.5) * 60 }}
-            animate={{ opacity: [0, 0.5, 0], y: -100 - Math.random() * 50, scale: 2 }}
-            transition={{ duration: 2 + Math.random(), repeat: Infinity, delay: Math.random() * 2 }}
+        {/* Sparkle Particles when adding ingredients */}
+        {addedCount > 0 && Array.from({ length: Math.floor((addedCount / targetCount) * 15) }).map((_, i) => (
+          <motion.div key={i} className="absolute w-4 h-4 bg-[#ffb703]/30 rounded-full blur-sm"
+            initial={{ opacity: 0, y: 0, scale: 0.5, x: (Math.random() - 0.5) * 80 }}
+            animate={{ opacity: [0, 0.6, 0], y: -80 - Math.random() * 40, scale: 1.5 }}
+            transition={{ duration: 1.5 + Math.random(), repeat: Infinity, delay: Math.random() * 1.5 }}
           />
         ))}
 
-        {/* The Burger */}
-        <motion.div 
-          className="relative text-7xl z-10 filter drop-shadow-xl"
-          animate={{ scale: overcooked ? 0.9 : 1 + cookProgress * 0.1, y: overcooked ? 10 : 0 }}
-        >
-          {overcooked ? '🔥' : currentRound.item}
-          {/* Visual browning effect over the burger */}
-          <motion.div className="absolute inset-0 bg-black/60 rounded-full mix-blend-multiply" 
-                      style={{ opacity: Math.max(0, (elapsed - 20) / 10) }} />
-        </motion.div>
+        {/* Display Ingredients on Plate */}
+        <div className="relative w-64 h-56 flex flex-wrap gap-2 items-end justify-center z-10 content-end pb-8">
+          {/* Base Items (Fixed) */}
+          {Array.from({ length: currentRound.fixedCount }).map((_, i) => (
+            <motion.span 
+              key={`fixed-${i}`} 
+              className="text-4xl filter drop-shadow-lg select-none"
+              animate={{ y: [0, -3, 0] }}
+              transition={{ duration: 2, repeat: Infinity, delay: i * 0.2 }}
+            >
+              {currentRound.fixedItem}
+            </motion.span>
+          ))}
+          {/* Added Items (Slider Controlled) */}
+          {Array.from({ length: addedCount }).map((_, i) => (
+            <motion.span 
+              key={`added-${i}`} 
+              className="text-4xl filter drop-shadow-lg select-none"
+              initial={{ scale: 0, rotate: -45, y: 20 }}
+              animate={{ scale: 1, rotate: 0, y: 0 }}
+              transition={{ type: "spring", stiffness: 200, damping: 15 }}
+            >
+              {currentRound.item}
+            </motion.span>
+          ))}
+        </div>
 
-        {/* Coins Explosion */}
+        {/* Overloaded Warning */}
+        <AnimatePresence>
+          {overloaded && (
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.5, x: "-50%", y: "-50%" }} 
+              animate={{ opacity: 1, scale: 1, x: "-50%", y: "-50%" }} 
+              exit={{ opacity: 0, scale: 0.5, x: "-50%", y: "-50%" }}
+              className="absolute top-1/2 left-1/2 text-2xl font-black text-white bg-red-600/95 px-6 py-3 rounded-2xl z-30 shadow-2xl border-2 border-red-400 backdrop-blur-md whitespace-nowrap"
+            >
+              ⚠️ Too Much!
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Coins Explosion on Success */}
         <AnimatePresence>
           {isDone && !showLesson && Array.from({ length: 8 }).map((_, i) => (
             <motion.div key={`coin-${i}`} className="absolute text-4xl z-20"
@@ -140,41 +174,52 @@ export default function BusyRestaurant({ onComplete, playAudio }) {
               animate={{ opacity: 0, scale: 1.5, x: (Math.random() - 0.5) * 200, y: -100 - Math.random() * 100 }}
               transition={{ duration: 1, ease: "easeOut" }}
             >
-              🪙
+              ✨
             </motion.div>
           ))}
         </AnimatePresence>
       </div>
 
-      {/* Interactive Timer Slider */}
+      {/* Interactive Ingredient Slider */}
       <div className="w-full max-w-md z-10">
         <div className="flex justify-between text-white/50 text-sm font-bold mb-2 uppercase">
-          <span>Current Time</span>
-          <span className="text-[#06d6a0]">Elapsed: {elapsed}m</span>
+          <span>Add {currentRound.item}</span>
+          <span className="text-[#06d6a0]">Current: {addedCount} / {targetCount}</span>
         </div>
         
         <div className="flex items-center gap-6">
-          <div className="text-3xl font-mono text-white bg-black/40 px-4 py-2 rounded-lg border border-white/10 w-40 text-center shadow-inner">
-            {formatTime(currentTotal)}
+          <div className="text-3xl font-mono text-white bg-black/40 px-4 py-2 rounded-lg border border-white/10 w-36 text-center shadow-inner">
+            {addedCount} {currentRound.item}
           </div>
           
-          <div className="flex-1 h-12 relative flex items-center touch-none cursor-pointer group"
+          <div className="flex-1 h-12 relative flex items-center touch-none cursor-pointer group mt-4"
                ref={sliderRef}
                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); handlePointerMove(e); }}
                onPointerMove={handlePointerMove}
                onPointerUp={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
                onPointerCancel={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
           >
+            {/* Pulsing Hint */}
+            {!hasInteracted && (
+              <motion.div 
+                className="absolute -top-8 -left-12 text-[#ffb703] font-bold text-sm whitespace-nowrap bg-black/50 px-3 py-1 rounded-full border border-[#ffb703]/50 pointer-events-none"
+                animate={{ y: [0, -5, 0], opacity: [0.7, 1, 0.7] }}
+                transition={{ duration: 1.5, repeat: Infinity }}
+              >
+                👉 Slide to add ingredients!
+              </motion.div>
+            )}
+
             {/* Track */}
             <div className="w-full h-3 bg-white/10 rounded-full overflow-hidden shadow-inner relative">
-              <motion.div className="h-full bg-gradient-to-r from-[#ffb703] to-[#ef476f]" style={{ width: `${(elapsed / (cookTime + 30)) * 100}%` }} />
+              <motion.div className="h-full bg-gradient-to-r from-[#ffb703] to-[#ef476f]" style={{ width: `${(addedCount / 12) * 100}%` }} />
               {/* Target Marker */}
-              <div className="absolute top-0 bottom-0 w-1 bg-[#06d6a0] shadow-[0_0_8px_#06d6a0]" style={{ left: `${(cookTime / (cookTime + 30)) * 100}%` }} />
+              <div className="absolute top-0 bottom-0 w-1 bg-[#06d6a0] shadow-[0_0_8px_#06d6a0]" style={{ left: `${(targetCount / 12) * 100}%` }} />
             </div>
             
             {/* Thumb */}
-            <motion.div className="absolute w-8 h-8 bg-white rounded-full shadow-[0_0_15px_rgba(255,255,255,0.5)] border-2 border-[#ffb703] group-active:scale-125 transition-transform"
-                        style={{ left: `calc(${(elapsed / (cookTime + 30)) * 100}% - 16px)` }} />
+            <motion.div className={`absolute w-8 h-8 bg-white rounded-full shadow-[0_0_15px_rgba(255,255,255,0.5)] border-2 border-[#ffb703] group-active:scale-125 transition-transform ${!hasInteracted ? 'animate-pulse' : ''}`}
+                        style={{ left: `calc(${(addedCount / 12) * 100}% - 16px)` }} />
           </div>
         </div>
       </div>
@@ -187,7 +232,7 @@ export default function BusyRestaurant({ onComplete, playAudio }) {
             className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm"
           >
             <div className="bg-[#1a1025] border border-[#ffb703] p-8 rounded-3xl max-w-lg text-center shadow-[0_0_40px_rgba(255,183,3,0.3)] mx-4">
-              <div className="text-[#ffb703] text-5xl mb-4">👨‍🍳</div>
+              <div className="text-[#ffb703] text-5xl mb-4">👩‍🍳</div>
               <h3 className="text-2xl font-bold text-white mb-4">Chef's Lesson!</h3>
               <p className="text-lg text-white/80 leading-relaxed mb-8">
                 {currentRound.text}
@@ -202,7 +247,7 @@ export default function BusyRestaurant({ onComplete, playAudio }) {
                 }} 
                 className="bg-[#ffb703] text-black font-extrabold px-8 py-4 rounded-full text-xl hover:scale-105 transition-transform shadow-[0_0_20px_rgba(255,183,3,0.4)]"
               >
-                {roundIndex < ROUNDS.length - 1 ? 'Next Customer →' : 'Complete Phase →'}
+                {roundIndex < ROUNDS.length - 1 ? 'Next Recipe →' : 'Complete Phase →'}
               </button>
             </div>
           </motion.div>

@@ -1,65 +1,67 @@
 // ============================================================
-// generate_elapsed_time_audio.cjs
-// Generates all audio for the Elapsed Time module using
-// ElevenLabs Alice voice (Pqh4eAMdSY36OMmtLIjG)
+// generate_ratio_audio.cjs
+// Generates all audio for the Comparison Using Ratios module using
+// ElevenLabs Alice voice (Xb7hH8MSUJpSbSDYk0k2)
 // ============================================================
 
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
-const API_KEY = 'sk_7ef27dccb32144843f8ee5068dfd4223a85326c56c14b00a';
-// Alice voice ID from ElevenLabs
-const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
+// Load environment variables from .env file
+require('dotenv').config();
+
+const API_KEY = process.env.ELEVENLABS_API_KEY;
+const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'Xb7hH8MSUJpSbSDYk0k2';
 
 const OUTPUT_DIR = path.join(__dirname, 'public', 'audio');
 
 const AUDIO_SCRIPTS = {
   // ── WELCOME ─────────────────────────────────────────────
-  welcome: `Elapsed Time - The Waiting Game. Lesson: Calculate Start Time, Elapsed Time, and End Time. Let's discover how time passes! Jump into the Time Machine and master every time problem!`,
+  welcome: `Comparison Using Ratios. Lesson: Learn to read, write, simplify, scale, and compare ratios. Let's discover how we compare quantities! Jump into the Ratio Sandbox and master every ratio problem!`,
 
   // ── WONDER ──────────────────────────────────────────────
-  wonder_fixed: `You order a pizza at six PM and it arrives at six thirty PM. You waited thirty minutes! Where did those thirty minutes go? That's called Elapsed Time!`,
+  wonder_fixed: `If you have eight red candies and four blue candies, the ratio is eight to four. That means there are two red candies for every one blue candy! Ratios show us how quantities compare.`,
 
   // ── STORY ───────────────────────────────────────────────
-  story1: `Pizza Delivery. You order a delicious pizza at six fifteen PM. It finally arrives at six forty-five PM. The elapsed time you spent waiting is thirty minutes!`,
-  story2: `Movie Time. The epic sci-fi movie starts at four PM and lasts for two hours. That means the movie ends at six PM. Elapsed time equals two hours!`,
-  story3: `The Big Race. The race starts at nine thirty AM and the runner crosses the finish line at ten twenty AM. The elapsed time is fifty minutes!`,
+  story1: `The Candy Bag. A candy bag has six red candies and three blue candies. The ratio of red to blue is six to three, which simplifies to two to one!`,
+  story2: `Baking Cupcakes. A recipe needs two cups of flour for every one cup of sugar. To make a larger batch, we scale it by multiplying both by three to get six to three!`,
+  story3: `Classroom Ratios. In a science club, there are eight girls and twelve boys. The ratio of girls to boys is eight to twelve, which simplifies to two to three. Remember, order matters!`,
 
   // ── SIMULATE ────────────────────────────────────────────
-  simulate: `Time Sandbox. Let's play with the Time Machine, Busy Restaurant, and Time Portal!`,
+  simulate: `Ratio Sandbox. Let's play with the Ratio Scaling Machine, Recipe Kitchen, and Sync Portal!`,
 
   // ── PRACTICE INTRO ──────────────────────────────────────
-  practice_intro: `Quiz Time! Let's answer twenty questions about elapsed time.`,
+  practice_intro: `Quiz Time! Let's answer twenty questions about comparison using ratios.`,
 
   // ── REFLECT ─────────────────────────────────────────────
-  reflect: `Great Job! What did you learn about Elapsed Time today? Write it in your journal!`,
+  reflect: `Great Job! What did you learn about Comparison Using Ratios today? Write it in your journal!`,
 
   // ── FEEDBACK ────────────────────────────────────────────
   correct: `That's correct! Great job!`,
   wrong: `Not quite! Give it another try.`,
 
   // ── QUIZ QUESTIONS ──────────────────────────────────────
-  q1: `A movie starts at four PM and lasts two hours. When does it end?`,
-  q2: `You order a pizza at six fifteen PM. It arrives at six forty-five PM. What is the elapsed time?`,
-  q3: `A race ends at ten twenty AM. It took fifty minutes. When did it start?`,
-  q4: `School starts at eight AM. The lesson lasts forty-five minutes. When does it end?`,
-  q5: `Start time is two fifteen PM. Elapsed time is forty minutes. What is the end time?`,
-  q6: `End time is five twenty PM. Elapsed time is thirty-five minutes. What is the start time?`,
-  q7: `Start time is ten ten AM. End time is eleven twenty-five AM. What is the elapsed time?`,
-  q8: `Four forty-five PM plus thirty minutes equals what time?`,
-  q9: `A bus leaves at seven AM and arrives at eight thirty AM. How long was the trip?`,
-  q10: `You slept at nine PM and woke up at seven AM. How long did you sleep?`,
-  q11: `Cooking started at three PM and finished at three forty-five PM. What is the elapsed time?`,
-  q12: `A birthday party starts at one PM and lasts three hours. When does it end?`,
-  q13: `The dentist appointment ended at eleven fifteen AM. It lasted thirty minutes. When did it start?`,
-  q14: `Soccer practice runs from four thirty PM to six PM. How long is practice?`,
-  q15: `Start time is nine fifty AM. Elapsed time is twenty-five minutes. What is the end time?`,
-  q16: `End time is two forty PM. Elapsed time is one hour. What is the start time?`,
-  q17: `A train departs at six twenty AM and arrives at nine fifty AM. How long is the journey?`,
-  q18: `The library opens at ten AM and closes at six PM. How many hours is it open?`,
-  q19: `Start time is twelve PM, noon. End time is twelve forty-five PM. What is the elapsed time?`,
-  q20: `A TV show starts at seven thirty PM and lasts one hour and thirty minutes. When does it end?`,
+  q1: `A basket has two red apples and three green apples. What is the ratio of red to green apples?`,
+  q2: `In a class, there are twelve boys and eight girls. What is the ratio of boys to girls in simplest form?`,
+  q3: `Simplify the ratio fifteen to twenty.`,
+  q4: `Which ratio is equivalent to two to three?`,
+  q5: `Complete the equivalent ratio: three to five equals six to what number?`,
+  q6: `If a bag has five blue pens and ten red pens, what is the ratio of blue pens to red pens in simplest form?`,
+  q7: `The ratio of cats to dogs is four to five. If there are twenty dogs, how many cats are there?`,
+  q8: `Are three to four and six to eight equivalent ratios?`,
+  q9: `Riya has two red pens and three blue pens. Aman has four red pens and five blue pens. Who has a greater proportion of red pens?`,
+  q10: `Write the ratio three to seven using ratio notation.`,
+  q11: `In a fruit salad, the ratio of bananas to strawberries is one to two. If you use six bananas, how many strawberries do you need?`,
+  q12: `Simplify the ratio eighteen to twenty-four.`,
+  q13: `A recipe needs three cups of flour for every two cups of milk. What is the ratio of milk to flour?`,
+  q14: `Complete the equivalent ratio: four to nine equals twelve to what number?`,
+  q15: `What is the simplest form of ten to thirty?`,
+  q16: `A box has six yellow toys and nine green toys. What is the ratio of green toys to yellow toys in simplest form?`,
+  q17: `If the ratio of boys to girls is one to one, what does that mean?`,
+  q18: `Compare ratios one to two and two to five. Which ratio represents a larger proportion?`,
+  q19: `A toy car factory produces five red cars for every six blue cars. What is the ratio of blue cars to red cars?`,
+  q20: `Complete the equivalent ratio: five to six equals what number to twenty-four?`,
 };
 
 function generateAudio(text, outputFile) {
@@ -117,15 +119,17 @@ function generateAudio(text, outputFile) {
 
 async function deleteOldAudio() {
   console.log('\n🗑  Deleting old audio files...');
-  const files = fs.readdirSync(OUTPUT_DIR);
-  let deleted = 0;
-  for (const file of files) {
-    if (file.endsWith('.mp3')) {
-      fs.unlinkSync(path.join(OUTPUT_DIR, file));
-      deleted++;
+  if (fs.existsSync(OUTPUT_DIR)) {
+    const files = fs.readdirSync(OUTPUT_DIR);
+    let deleted = 0;
+    for (const file of files) {
+      if (file.endsWith('.mp3')) {
+        fs.unlinkSync(path.join(OUTPUT_DIR, file));
+        deleted++;
+      }
     }
+    console.log(`   Deleted ${deleted} old file(s).`);
   }
-  console.log(`   Deleted ${deleted} old file(s).`);
 }
 
 async function main() {
@@ -133,7 +137,7 @@ async function main() {
     fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   }
 
-  // await deleteOldAudio();
+  await deleteOldAudio();
 
   const keys = Object.keys(AUDIO_SCRIPTS);
   console.log(`\n🎙  Generating ${keys.length} audio files with Alice voice...\n`);
